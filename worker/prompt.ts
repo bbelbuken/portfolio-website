@@ -25,7 +25,7 @@ export const PROFILE_SUMMARY = [
     `Experience: ${EXPERIENCE.map((e) => `${e.role} at ${e.company} (${e.period})`).join('; ')}`,
     `Projects: ${PROJECTS.map((p) => p.name).join(', ')}`,
     `Education: ${EDUCATION.map((e) => `${e.degree}, ${e.school}`).join('; ')}`,
-    `Skills with where each was used: ${SKILLS_BY_CONTEXT.map((s) => s.label).join(', ')}`,
+    `Skills by where each was used:\n${SKILLS_BY_CONTEXT.map((s) => `- ${s.label}: ${s.summary}`).join('\n')}`,
     'Also: short bio and AI work summary, career direction, birth year (age), spoken languages, location, contact links, CV download, music releases, sound-for-video credits, youth basketball, rowing.',
 ].join('\n');
 

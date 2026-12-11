@@ -13,6 +13,9 @@ export const DIGEST_CRON = '5 0 * * 1';
 // flat (~150–300 neurons) however busy the week was
 const MAX_ANALYSED = 150;
 const MAX_LINE = 300;
+// Below this the review has nothing to generalise from and tends to invent
+// examples, so the digest lists the chats themselves instead
+const MIN_REVIEWED = 3;
 
 const UNSURE = /don't know|do not know|not sure|bilmiyorum|emin olamad/i;
 
@@ -62,8 +65,8 @@ async function analyse(env: Env, rows: Row[]) {
     // Errors are quota or outage problems, not answers, so they stay out
     const transcript = rows
         .map(
-            (r) =>
-                `Q: ${(r.question ?? '').slice(0, MAX_LINE)}\nA: ${(r.reply ?? '').slice(0, MAX_LINE)}`,
+            (r, i) =>
+                `#${i + 1}\nQ: ${(r.question ?? '').slice(0, MAX_LINE)}\nA: ${(r.reply ?? '').slice(0, MAX_LINE)}`,
         )
         .join('\n\n');
 
@@ -81,7 +84,7 @@ ${PROFILE_SUMMARY}
 
 Write plain text in English, no markdown, under 250 words, in three short parts:
 1. What visitors asked about most.
-2. Answers that were wrong, vague or badly handled (quote the question). Rude or joking questions count too: the right handling is one polite line that steers back to his work; saying "I don't know", suggesting to ask him, or opening the message form for them is bad handling.
+2. Answers that were wrong, vague or badly handled. Check every answer against the list above: an answer that claims experience, tools, jobs or facts the list does not support is wrong (the assistant made it up). For each, give its number (#n) and copy the question word for word from the chats; never write a question that is not in them. If every answer was fine, write "None." Rude or joking questions count too: the right handling is one polite line that steers back to his work; saying "I don't know", suggesting to ask him, or opening the message form for them is bad handling.
 3. Concrete fixes: facts that are missing from the list above, or prompt rules to change. Never suggest adding something the list above already covers. With fewer than 5 questions, say there is too little data for profile advice and only comment on the answers you saw.`,
                     },
                     { role: 'user', content: transcript },
@@ -147,8 +150,22 @@ async function sendDigest(env: Env) {
         `Actions (windows opened, form, CV): ${counts(actions.results as unknown as Count[])}`,
     ];
 
-    if (rows.length) {
+    if (rows.length >= MIN_REVIEWED) {
         lines.push('', '--- What the AI review says ---', await analyse(env, rows));
+    } else if (rows.length) {
+        lines.push(
+            '',
+            `--- The chats (no AI review under ${MIN_REVIEWED} questions) ---`,
+        );
+        for (const r of rows)
+            lines.push(
+                `Q: ${(r.question ?? '').slice(0, MAX_LINE)}`,
+                `A: ${(r.reply ?? '').slice(0, MAX_LINE)}`,
+                '',
+            );
+        lines.pop();
+    }
+    if (rows.length) {
         lines.push('', `--- Not answered (${unanswered.length}) ---`);
         if (unanswered.length)
             for (const r of unanswered) lines.push(`> ${r.question ?? ''}`);
